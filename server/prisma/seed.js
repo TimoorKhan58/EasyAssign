@@ -4,45 +4,35 @@ const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient();
 
 async function main() {
-    const adminEmail = 'admin@company.com';
-    const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+    const email = process.env.EASYASSIGN_ADMIN_EMAIL?.trim();
+    const password = process.env.EASYASSIGN_ADMIN_PASSWORD;
 
-    if (!existingAdmin) {
-        const hashedPassword = await bcrypt.hash('admin123', 10);
-        await prisma.user.create({
-            data: {
-                name: 'Admin User',
-                email: adminEmail,
-                password: hashedPassword,
-                role: 'ADMIN',
-                status: 'ACTIVE'
-            }
-        });
-        console.log('Admin user created');
+    if (!email || !password?.trim() || bcrypt.truncates(password)) {
+        throw new Error('Set EASYASSIGN_ADMIN_EMAIL and a non-empty EASYASSIGN_ADMIN_PASSWORD of at most 72 bytes.');
     }
 
-    const staffEmail = 'staff@company.com';
-    const existingStaff = await prisma.user.findUnique({ where: { email: staffEmail } });
-
-    if (!existingStaff) {
-        const hashedPassword = await bcrypt.hash('staff123', 10);
-        await prisma.user.create({
-            data: {
-                name: 'John Staff',
-                email: staffEmail,
-                password: hashedPassword,
-                role: 'STAFF',
-                status: 'ACTIVE'
-            }
-        });
-        console.log('Staff user created');
+    const existing = await prisma.user.findUnique({ where: { email }, select: { role: true } });
+    if (existing) {
+        if (existing.role !== 'ADMIN') throw new Error('This email already belongs to a staff account.');
+        console.log('An administrator already exists for this email.');
+        return;
     }
+
+    await prisma.user.create({
+        data: {
+            name: process.env.EASYASSIGN_ADMIN_NAME?.trim() || 'Administrator',
+            email,
+            password: await bcrypt.hash(password, 10),
+            role: 'ADMIN'
+        }
+    });
+    console.log('Administrator created.');
 }
 
 main()
-    .catch(e => {
-        console.error(e);
-        process.exit(1);
+    .catch(error => {
+        console.error(error);
+        process.exitCode = 1;
     })
     .finally(async () => {
         await prisma.$disconnect();

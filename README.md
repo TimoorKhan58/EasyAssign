@@ -1,26 +1,25 @@
 # Task Assignment Application
 
-A scalable, full-stack Task Management system with dynamic staff assignment.
+EasyAssign is a task workspace for teams that assign work, track deadlines, and discuss tasks.
 
 ## Tech Stack
 - **Frontend**: React, Vite, Tailwind CSS, Lucide Icons, React Router
-- **Backend**: Node.js, Express, Prisma ORM, SQLite (dev) / PostgreSQL (prod)
-- **Database**: SQLite (default for development)
+- **Backend**: Node.js, Express, Prisma ORM, PostgreSQL
 
 ## Setup & Run
 
 ### Prerequisites
-- Node.js installed
+- Node.js, npm, and a PostgreSQL database
 
 ### Steps
 
-1. **Setup Backend**
+1. **Set up the backend.** Set `DATABASE_URL` and `JWT_SECRET` in `server/.env`. Set `EASYASSIGN_ADMIN_EMAIL` and `EASYASSIGN_ADMIN_PASSWORD` when creating the first administrator.
    ```bash
    cd server
-   npm install
-   npm run generate  # Generate Prisma Client
-   npm run db:push   # Push schema to DB
-   npm start         # Runs on port 3000
+   npm ci
+   npm run db:push
+   npx prisma db seed
+   npm run start:simple
    ```
 
 2. **Setup Frontend**
@@ -30,10 +29,9 @@ A scalable, full-stack Task Management system with dynamic staff assignment.
    npm run dev       # Runs on port 5173
    ```
 
-3. **Login Credentials (Dev)**
-   - Use the registration API to create first user, or rely on Auto-Seeding (if implemented).
-   - Default endpoints: `http://localhost:3000/api`
+3. **Sign in** with the administrator account and create staff accounts from the Staff page. The default API URL is `http://localhost:3000/api`.
 
 ## Features
-- **Admin**: Manage staff, Create tasks, View dashboard stats.
-- **Staff**: View assigned tasks, Update status, Add comments.
+- **Admin**: Create and edit tasks, assign staff, change deadlines and priorities, and open a filtered board from the workload dashboard.
+- **Staff**: View assigned tasks, move them between board columns, and add comments.
+- **Both**: Switch between cards and the board, search tasks, and combine filters.

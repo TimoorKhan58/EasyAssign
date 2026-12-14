@@ -1,47 +1,36 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { ArrowLeft, Calendar, User, Send, Clock, CheckCircle, MoreHorizontal } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { ArrowLeft, Send, CheckCircle } from 'lucide-react';
+import TaskDeadline from '../components/TaskDeadline';
+import { getTaskDeadline } from '../utils/taskDeadline';
 
 const TaskDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { state } = useLocation();
+    const taskListUrl = state?.taskSearch ? `/tasks?${state.taskSearch}` : '/tasks';
     const [task, setTask] = useState(null);
     const [loading, setLoading] = useState(true);
     const [comment, setComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
-    const fetchTask = async () => {
-        try {
-            // We need a specific endpoint for single task or filter from list
-            // Since we implemented getTasks with list, let's just reuse that if we don't have getTaskById
-            // Wait, implementation plan check: did we make getTaskById?
-            // checking task.controller.js...
-            // It seems we only have getTasks (all). 
-            // We should add getTaskById to backend or filter client side.
-            // For now, let's try to fetch all and find (inefficient but works for small app)
-            // Or better, let's quickly update backend to support GET /tasks/:id
-
-            // Temporary: fetch all and find. 
-            const { data } = await api.get('/tasks');
-            const found = data.find(t => t.id === id);
-            if (found) {
-                setTask(found);
-            } else {
-                navigate('/tasks');
-            }
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     useEffect(() => {
-        fetchTask();
-    }, [id]);
+        const controller = new AbortController();
+        api.get('/tasks', { signal: controller.signal })
+            .then(({ data }) => {
+                const found = data.find(task => task.id === id);
+                if (found) setTask(found);
+                else navigate(taskListUrl, { replace: true });
+            })
+            .catch(error => {
+                if (!controller.signal.aborted) console.error(error);
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [id, navigate, taskListUrl]);
 
     const handleStatusUpdate = async (newStatus) => {
         try {
@@ -75,13 +64,10 @@ const TaskDetails = () => {
 
     return (
         <div className="max-w-4xl mx-auto">
-            <button
-                onClick={() => navigate('/tasks')}
-                className="flex items-center gap-2 text-slate-500 hover:text-slate-800 mb-6 transition"
-            >
-                <ArrowLeft size={18} />
+            <Link to={taskListUrl} className="mb-6 inline-flex items-center gap-2 text-slate-600 transition hover:text-slate-900">
+                <ArrowLeft size={18} aria-hidden="true" />
                 Back to Tasks
-            </button>
+            </Link>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Main Content */}
@@ -117,10 +103,7 @@ const TaskDetails = () => {
                             </div>
                             <div>
                                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Due Date</h4>
-                                <div className="flex items-center gap-2 text-slate-700">
-                                    <Calendar size={18} className="text-slate-400" />
-                                    <span>{task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No due date'}</span>
-                                </div>
+                                <TaskDeadline deadline={getTaskDeadline(task)} />
                             </div>
                         </div>
                     </div>

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../services/api';
 import { UserPlus, MoreVertical, Trash2, Search } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { useNavigate } from 'react-router-dom';
 
 const Staff = () => {
@@ -20,22 +20,25 @@ const Staff = () => {
         staff.email.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const fetchStaff = async () => {
-        try {
-            const { data } = await api.get('/users');
-            setStaffList(data);
-        } catch (err) {
-            console.error(err);
-        }
-    };
+    const fetchStaff = useCallback(signal => {
+        return api.get('/users', { signal })
+            .then(({ data }) => setStaffList(data))
+            .catch(error => {
+                if (!signal?.aborted) console.error(error);
+            });
+    }, []);
+
+    const isAdmin = user?.role === 'ADMIN';
 
     useEffect(() => {
-        if (user?.role !== 'ADMIN') {
+        if (!isAdmin) {
             navigate('/');
             return;
         }
-        fetchStaff();
-    }, [user, navigate]);
+        const controller = new AbortController();
+        fetchStaff(controller.signal);
+        return () => controller.abort();
+    }, [fetchStaff, isAdmin, navigate]);
 
     const handleOpenModal = (staff = null) => {
         if (staff) {
@@ -75,7 +78,7 @@ const Staff = () => {
             await api.delete(`/users/${id}`);
             fetchStaff();
             setMenuOpenId(null);
-        } catch (err) {
+        } catch {
             alert('Failed to delete staff');
         }
     };
@@ -86,7 +89,7 @@ const Staff = () => {
             await api.put(`/users/${staff.id}`, { status: newStatus });
             fetchStaff();
             setMenuOpenId(null);
-        } catch (err) {
+        } catch {
             alert('Failed to update status');
         }
     };

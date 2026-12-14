@@ -1,77 +1,92 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, ArrowRight, CheckCircle, Clock } from 'lucide-react';
 import api from '../services/api';
-import { CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+import TaskDeadline from '../components/TaskDeadline';
+import { getTaskDeadline } from '../utils/taskDeadline';
 
-const Dashboard = () => {
-    const { user } = useAuth();
-    const navigate = useNavigate();
-    const [stats, setStats] = useState({ totalTasks: 0, completed: 0, pending: 0, overdue: 0 });
-    const [recentTasks, setRecentTasks] = useState([]);
+const cardClass = 'flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm xl:p-6';
 
-    useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const { data } = await api.get('/tasks');
-                // Simple client-side stats calc for now
-                const total = data.length;
-                const completed = data.filter(t => t.status === 'COMPLETED').length;
-                const pending = data.filter(t => t.status !== 'COMPLETED').length;
-                const overdue = data.filter(t => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== 'COMPLETED').length;
-
-                setStats({ totalTasks: total, completed, pending, overdue });
-                setRecentTasks(data.slice(0, 5));
-            } catch (err) {
-                console.error(err);
-            }
-        };
-        fetchStats();
-    }, []);
-
-    const StatCard = ({ label, value, icon: Icon, color }) => (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+function StatCard({ label, value, icon, color, to }) {
+    const Icon = icon;
+    const content = (
+        <>
             <div>
                 <p className="text-sm font-medium text-slate-500">{label}</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{value}</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
             </div>
-            <div className={`w-12 h-12 rounded-lg ${color} flex items-center justify-center`}>
-                <Icon size={24} className="text-white bg-opacity-90" />
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${color}`}>
+                <Icon size={20} className="text-white" aria-hidden="true" />
             </div>
-        </div>
+        </>
     );
+
+    if (to) {
+        return (
+            <Link to={to} className={`${cardClass} transition hover:border-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500`}>
+                {content}
+                <ArrowRight size={16} className="hidden shrink-0 text-slate-500 sm:block" aria-hidden="true" />
+            </Link>
+        );
+    }
+    return <div className={cardClass}>{content}</div>;
+}
+
+const Dashboard = () => {
+    const [tasks, setTasks] = useState(null);
+    const [loadFailed, setLoadFailed] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        api.get('/tasks', { signal: controller.signal })
+            .then(({ data }) => setTasks(data))
+            .catch(() => {
+                if (!controller.signal.aborted) setLoadFailed(true);
+            });
+        return () => controller.abort();
+    }, []);
+
+    const today = new Date();
+    const tasksWithDeadlines = (tasks ?? []).map(task => ({ ...task, deadline: getTaskDeadline(task, today) }));
+    const completed = tasksWithDeadlines.filter(task => task.status === 'COMPLETED').length;
+    const overdue = tasksWithDeadlines.filter(task => task.deadline.status === 'overdue').length;
+    const recentTasks = tasksWithDeadlines.slice(0, 5);
 
     return (
         <div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-6">Dashboard</h2>
+            <h2 className="mb-6 text-2xl font-bold text-slate-900">Dashboard</h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                <StatCard label="Total Tasks" value={stats.totalTasks} icon={CheckCircle} color="bg-blue-500" />
-                <StatCard label="Pending" value={stats.pending} icon={Clock} color="bg-yellow-500" />
-                <StatCard label="Completed" value={stats.completed} icon={CheckCircle} color="bg-green-500" />
-                <StatCard label="Overdue" value={stats.overdue} icon={AlertTriangle} color="bg-red-500" />
+            <div className="mb-8 grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-6">
+                <StatCard label="Total tasks" value={tasks ? tasks.length : '—'} icon={CheckCircle} color="bg-blue-600" />
+                <StatCard label="Open" value={tasks ? tasks.length - completed : '—'} icon={Clock} color="bg-amber-600" />
+                <StatCard label="Completed" value={tasks ? completed : '—'} icon={CheckCircle} color="bg-green-600" />
+                <StatCard label="Overdue" value={tasks ? overdue : '—'} icon={AlertTriangle} color="bg-red-600" to="/tasks?deadline=overdue" />
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-100 px-4 py-4 sm:px-6">
                     <h3 className="font-semibold text-slate-800">Recent Tasks</h3>
                 </div>
                 <div className="divide-y divide-slate-100">
-                    {recentTasks.length === 0 ? (
-                        <div className="p-6 text-center text-slate-400">No tasks found</div>
+                    {loadFailed ? (
+                        <p role="alert" className="p-6 text-center text-slate-600">Couldn’t load recent tasks.</p>
+                    ) : !tasks ? (
+                        <p role="status" className="p-6 text-center text-slate-600">Loading tasks…</p>
+                    ) : recentTasks.length === 0 ? (
+                        <p className="p-6 text-center text-slate-600">No tasks found</p>
                     ) : (
                         recentTasks.map(task => (
-                            <div
+                            <Link
                                 key={task.id}
-                                onClick={() => navigate(`/tasks/${task.id}`)}
-                                className="px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer"
+                                to={`/tasks/${task.id}`}
+                                className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 transition hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-brand-500 sm:px-6"
                             >
-                                <div>
-                                    <p className="font-medium text-slate-800">{task.title}</p>
-                                    <p className="text-sm text-slate-500">{task.status} • {task.priority}</p>
+                                <div className="min-w-0">
+                                    <p className="break-words font-medium text-slate-800">{task.title}</p>
+                                    <p className="text-sm text-slate-500">{task.status.replace('_', ' ')} • {task.priority}</p>
                                 </div>
-                                {task.dueDate && <div className="text-xs text-slate-400">{new Date(task.dueDate).toLocaleDateString()}</div>}
-                            </div>
+                                <TaskDeadline deadline={task.deadline} />
+                            </Link>
                         ))
                     )}
                 </div>

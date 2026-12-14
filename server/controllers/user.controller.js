@@ -31,10 +31,32 @@ const createStaff = async (req, res) => {
 
 const updateStaff = async (req, res) => {
     const { id } = req.params;
+    const { name, email, status, password } = req.body ?? {};
+    const data = { name, email, status };
+
     try {
+        if (password !== undefined) {
+            if (typeof password !== 'string' || !password.trim()) {
+                return res.status(400).json({ message: 'Enter a non-empty password.' });
+            }
+            if (bcrypt.truncates(password)) {
+                return res.status(400).json({ message: 'Password must be 72 bytes or fewer.' });
+            }
+            data.password = await bcrypt.hash(password, 10);
+        }
+
         const user = await prisma.user.update({
             where: { id },
-            data: req.body
+            data,
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true
+            }
         });
         res.json(user);
     } catch (error) {

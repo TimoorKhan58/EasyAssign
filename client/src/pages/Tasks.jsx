@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useEffect, useOptimistic, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import api from '../services/api';
 import { Plus, Search } from 'lucide-react';
 import TaskDeadline from '../components/TaskDeadline';

@@ -1,6 +1,15 @@
-# Task Assignment Application
+# EasyAssign | Team task board and workload dashboard
 
-EasyAssign is a task workspace for teams that assign work, track deadlines, and discuss tasks.
+EasyAssign helps a manager spot who has work due and open the relevant tasks from the same dashboard. Staff can update progress and keep the discussion attached to each task.
+
+## Try the workflow locally
+
+After setup, use separate browser sessions for the administrator and a staff member.
+
+1. As the administrator, assign two tasks to one staff member with different deadlines and priorities.
+2. Open that person’s filtered board from the workload dashboard. Check that both tasks appear.
+3. As the staff member, move one task to another column and add a comment explaining the change.
+4. Refresh the administrator’s board and check the new status and comment. Switch to cards and filter by priority to isolate the urgent item.
 
 ## Tech Stack
 - **Frontend**: React, Vite, Tailwind CSS, Lucide Icons, React Router
@@ -22,7 +31,7 @@ EasyAssign is a task workspace for teams that assign work, track deadlines, and 
    npm run start:simple
    ```
 
-2. **Setup Frontend**
+2. **Start the frontend in a second terminal from the repository root.**
    ```bash
    cd client
    npm install
